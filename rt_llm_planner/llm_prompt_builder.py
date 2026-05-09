@@ -70,7 +70,10 @@ def build_feedback_prompt(
         **_case_prompt_payload(case_inputs),
         "last_optimization": last_optimization,
         "plan_evaluation": {
-            "DVH": plan_evaluation.get("DVH", plan_evaluation.get("dvh")),
+            "DVH": plan_evaluation.get(
+                "DVH",
+                plan_evaluation.get("dvh", plan_evaluation.get("dvh_metrics")),
+            ),
             "constraint_violations": plan_evaluation.get(
                 "constraint_violations",
                 plan_evaluation.get("violations"),

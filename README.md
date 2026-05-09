@@ -33,7 +33,78 @@ Example CLI usage:
 python -m rt_llm_planner.cli build-dose-state --mode A --input-json inputs.json --output-json dose_state.json
 ```
 
-At this skeleton stage, CLI commands only print parsed arguments.
+The project also provides the `llm_matrad_autoplan` package alias, so this works
+from the repository root or an environment where the project is installed:
+
+```powershell
+python -m llm_matrad_autoplan.cli --help
+```
+
+The early skeleton commands still print parsed arguments where full workflow
+logic has not been implemented yet.
+
+The `call-llm` command can run either in dry-run mode or against the OpenAI API.
+
+## OpenAI API Key
+
+Set the API key in your shell environment. Do not write the key into source code,
+tests, README examples, or committed config files.
+
+PowerShell, current terminal only:
+
+```powershell
+$env:OPENAI_API_KEY = "your_api_key_here"
+```
+
+PowerShell, persistent user environment:
+
+```powershell
+[Environment]::SetEnvironmentVariable("OPENAI_API_KEY", "your_api_key_here", "User")
+```
+
+After setting a persistent variable, restart PyCharm or its terminal so the new
+environment is visible to Python.
+
+## Dry-Run LLM Test
+
+Dry-run mode returns deterministic mock `optimization_settings` and does not call
+the OpenAI API:
+
+```powershell
+python -m rt_llm_planner.cli call-llm `
+  --dry-run `
+  --prompt-path prompt.txt `
+  --case-inputs-json case_inputs.json `
+  --output-json llm_output.json
+```
+
+## Real OpenAI API Call
+
+For a real call, omit `--dry-run`, choose a model, and provide a raw response
+output path for debugging:
+
+```powershell
+python -m rt_llm_planner.cli call-llm `
+  --prompt-path prompt.txt `
+  --case-inputs-json case_inputs.json `
+  --ct-info-json ct_info.json `
+  --output-json llm_output.json `
+  --raw-response-json raw_openai_response.json `
+  --model gpt-4.1
+```
+
+The CT key slice image is read from `ct_info.json` when it contains:
+
+```json
+{
+  "selected_slice": {
+    "image_path": "path/to/ct_slice.png"
+  }
+}
+```
+
+If no usable image is found, or if the selected model rejects image input, the
+client prints a warning and retries or proceeds with a text-only request.
 
 ## Python Usage
 
@@ -45,6 +116,18 @@ from rt_llm_planner.llm_prompt_builder import build_initial_planning_prompt
 prompt = build_initial_planning_prompt(case_inputs)
 llm_output = generate_optimization_settings(prompt, case_inputs, dry_run=True)
 settings = validate_llm_output(llm_output, case_inputs)
+```
+
+Real API usage from Python:
+
+```python
+llm_output = generate_optimization_settings(
+    prompt,
+    case_inputs,
+    dry_run=False,
+    model="gpt-4.1",
+    raw_response_path="raw_openai_response.json",
+)
 ```
 
 For compatibility during early project migration, root-level modules such as `llm_prompt_builder.py`, `llm_client.py`, and `llm_output_validator.py` re-export the package implementations.
