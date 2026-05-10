@@ -1,6 +1,11 @@
 from pathlib import Path
 
-from rt_llm_planner.io_utils import ensure_dir, load_json, read_optional_json, save_json
+from llm_matrad_autoplan.io.io_utils import (
+    ensure_dir,
+    load_json,
+    read_optional_json,
+    save_json,
+)
 
 
 def test_save_and_load_json_roundtrip(tmp_path: Path) -> None:

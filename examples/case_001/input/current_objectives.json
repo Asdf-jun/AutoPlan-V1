@@ -1,0 +1,15 @@
+{
+  "optimization_settings": {
+    "objectives": [
+      {
+        "structure": "PTV",
+        "objective_type": "SquaredDeviation",
+        "target_dose": 70.0,
+        "weight": 1.0
+      }
+    ],
+    "safety_checks": {
+      "research_use_only": true
+    }
+  }
+}

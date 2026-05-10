@@ -2,9 +2,9 @@ from __future__ import annotations
 
 import subprocess
 
-from rt_llm_planner.io_utils import save_json
-from rt_llm_planner.matrad_bridge import MatRadBridge
-from rt_llm_planner.matrad_result_reader import read_plan_evaluation
+from llm_matrad_autoplan.io.io_utils import save_json
+from llm_matrad_autoplan.matrad.bridge import MatRadBridge
+from llm_matrad_autoplan.matrad.result_reader import read_plan_evaluation
 
 
 def _optimization_json(path) -> None:

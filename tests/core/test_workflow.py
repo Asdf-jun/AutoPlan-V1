@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from rt_llm_planner.io_utils import load_json, save_json
-from rt_llm_planner.workflow import run_closed_loop
+from llm_matrad_autoplan.core.workflow import run_closed_loop
+from llm_matrad_autoplan.io.io_utils import load_json, save_json
 
 
 def _case_inputs() -> dict:

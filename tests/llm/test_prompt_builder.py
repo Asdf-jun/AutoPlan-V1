@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from rt_llm_planner.llm_prompt_builder import (
+from llm_matrad_autoplan.llm.prompt_builder import (
     build_feedback_prompt,
     build_initial_planning_prompt,
 )

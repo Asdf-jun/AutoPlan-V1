@@ -1,0 +1,19 @@
+{
+  "image_size": [
+    128,
+    128,
+    64
+  ],
+  "spacing_mm": [
+    1.0,
+    1.0,
+    2.5
+  ],
+  "structures": [
+    "PTV",
+    "Rectum"
+  ],
+  "selected_slice": {
+    "image_path": "ct_slice.png"
+  }
+}

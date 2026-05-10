@@ -4,12 +4,12 @@ from copy import deepcopy
 
 import pytest
 
-from rt_llm_planner.llm_client import generate_optimization_settings
-from rt_llm_planner.llm_output_validator import (
+from llm_matrad_autoplan.llm.client import generate_optimization_settings
+from llm_matrad_autoplan.llm.output_validator import (
     LLMOutputValidationError,
     validate_llm_output,
 )
-from rt_llm_planner.llm_prompt_builder import build_initial_planning_prompt
+from llm_matrad_autoplan.llm.prompt_builder import build_initial_planning_prompt
 
 
 def _case_inputs() -> dict:

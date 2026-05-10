@@ -1,0 +1,9 @@
+{
+  "objective_types": [
+    "MinDVH",
+    "MaxDVH",
+    "SquaredDeviation",
+    "MeanDose",
+    "MaxDose"
+  ]
+}

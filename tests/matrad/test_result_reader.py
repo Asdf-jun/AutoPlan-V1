@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import pytest
 
-from rt_llm_planner.io_utils import save_json
-from rt_llm_planner.matrad_result_reader import (
+from llm_matrad_autoplan.io.io_utils import save_json
+from llm_matrad_autoplan.matrad.result_reader import (
     PlanEvaluationValidationError,
     assert_plan_evaluation_valid,
     read_plan_evaluation,
