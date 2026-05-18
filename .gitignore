@@ -1,16 +1,27 @@
-# Python
 __pycache__/
+.pytest_cache/
+*.pyc
+*.pyo
+*.pyd
 *.py[cod]
 *$py.class
 
-# Test/cache output
-.pytest_cache/
-.coverage
-htmlcov/
-outputs/*
-!outputs/.gitkeep
+.env
+*.key
+openai_api_key.txt
 
-# Medical/research data artifacts that should not be committed
+LLM_Output/*
+!LLM_Output/.gitkeep
+
+matRad_Output/*
+!matRad_Output/.gitkeep
+
+test/LLM_Output/*
+!test/LLM_Output/.gitkeep
+
+test/matRad_Output/*
+!test/matRad_Output/.gitkeep
+
 *.mat
 *.dcm
 *.dicom
@@ -21,15 +32,13 @@ outputs/*
 *.mhd
 *.raw
 
-# Virtual environments
 .venv/
 venv/
 env/
 
-# IDE/editor state
 .idea/
 .vscode/
 
-# OS files
 .DS_Store
 Thumbs.db
+

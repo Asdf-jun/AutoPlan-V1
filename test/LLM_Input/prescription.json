@@ -1,0 +1,22 @@
+{
+  "dose_gy": 70.0,
+  "fractions": 35,
+  "targets": {
+    "PTV": {
+      "D95": {
+        "operator": ">=",
+        "goal": 70.0,
+        "priority": "high"
+      }
+    }
+  },
+  "oars": {
+    "Rectum": {
+      "V45": {
+        "operator": "<=",
+        "goal": 30.0,
+        "priority": "medium"
+      }
+    }
+  }
+}

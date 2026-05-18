@@ -1,55 +1,261 @@
-# llm_matrad_autoplan
+# AutoPlan-V1
 
-`llm_matrad_autoplan` 是一个用于放疗自动计划研究的 Python 原型项目。当前目标是搭建 LLM 与 matRad 之间的闭环：
+AutoPlan-V1 是一个用于放疗自动计划科研实验的 Python 原型项目。
+
+核心思想：
+
+- LLM 是计划指导者：读取处方、CT 信息、优化函数库和关键断层图像，生成 `optimization_settings.json`。
+- matRad 是优化和评价引擎：读取 LLM 输出，执行优化并生成 `plan_evaluation.json`。
+- Python 是主控程序：组织 LLM 和 matRad 的多轮闭环。
 
 ```text
-读取 JSON -> 构建 prompt -> 调用 LLM/dry-run -> 生成 optimization_settings.json -> 调用 matRad/mock -> 生成 plan_evaluation.json -> 不合格则反馈给 LLM -> 多轮迭代
+LLM_Input -> ChatGPT -> LLM_Output -> matRad -> matRad_Output -> feedback -> ChatGPT
 ```
 
-## 重要安全声明
+## 安全声明
 
-本项目仅用于科研探索、流程原型和自动计划方法学研究，不用于临床直接决策、治疗计划批准或无人监督的患者治疗。任何由本项目生成的剂量目标、优化权重、计划评价或总结，都必须在合规科研流程下由具备资质的专业人员审查。
+本项目仅用于科研实验、流程原型和方法学探索，不用于临床直接决策、治疗计划批准或无人监督的患者治疗。任何输出都必须由具备资质的专业人员在合规科研流程下审查。
 
-## 推荐目录结构与新手运行方式
+## 推荐运行方式
 
-现在推荐使用根目录三个主程序：
-
-- `run_autoplan_experiment.py`：完整闭环主程序。
-- `run_propose_objectives.py`：只测试 LLM 生成 `optimization_settings.json`。
-- `run_matrad_only.py`：只测试 matRad/mock 生成 `plan_evaluation.json`。
-
-新手建议先运行：
+真实运行：
 
 ```powershell
-python run_autoplan_experiment.py
+python run_autoplan_real.py
 ```
 
-默认使用：
-
-- dry-run LLM，不调用真实 OpenAI API。
-- mock matRad，不调用 MATLAB。
-- 示例输入：`examples/case_001/input/`
-- 结果输出：`outputs/`
-
-CLI 仍然保留，适合批量运行、服务器任务和自动化脚本：
+测试完整闭环：
 
 ```powershell
-python -m llm_matrad_autoplan.cli --help
-python -m llm_matrad_autoplan.cli run-loop --help
+python test/run_autoplan_test.py
 ```
 
-核心包名统一为 `llm_matrad_autoplan`。旧包名 `rt_llm_planner` 现在只是兼容层，旧导入仍可用，但新代码不再推荐使用。
-
-## 安装依赖
+只测试 LLM：
 
 ```powershell
-python -m pip install -r requirements.txt
+python test/run_llm_only_test.py
+```
+
+只测试 matRad mock：
+
+```powershell
+python test/run_matrad_only_test.py
+```
+
+## 文件夹说明
+
+- `LLM_Input/`：给 LLM 的输入，包括处方、CT 信息、优化函数库、当前优化目标和关键断层图像。
+- `LLM_Output/`：LLM 的输出，也是 matRad 的输入。每轮保存 prompt、原始 LLM 响应和 `optimization_settings.json`。
+- `matRad_Output/`：matRad 的输出，也是下一轮反馈给 LLM 的输入。每轮保存 `plan_evaluation.json`、MATLAB 输出日志和迭代记录。
+- `autoplan_core/`：核心 Python 函数，按新手容易理解的文件名拆分。
+- `matlab/`：AutoPlan 调用 matRad 的 MATLAB 接口脚本。
+- `matlab_case/`：真实 matRad 病例或病例占位目录。
+- `test/`：测试主程序、测试输入和 pytest 测试。默认不依赖真实 OpenAI API 或 MATLAB/matRad。
+- `docs/`：项目结构、快速开始和闭环设计说明。
+
+## 修改真实运行参数
+
+打开 `run_autoplan_real.py`，修改顶部 `USER CONFIGURATION AREA`：
+
+```python
+PROJECT_NAME = "case_001_real_autoplan"
+
+LLM_INPUT_DIR = Path("LLM_Input")
+LLM_OUTPUT_DIR = Path("LLM_Output")
+MATRAD_OUTPUT_DIR = Path("matRad_Output")
+
+CHATGPT_MODEL = "gpt-4.1"
+MAX_ITERATIONS = 5
+
+MATLAB_EXE = Path(r"E:\Matlab_2025_anzhuang\bin\matlab.exe")
+MATRAD_ROOT = Path(r"E:\Matlab_coding\matRad-3.2.2\matRad-3.2.2")
+MATLAB_SCRIPT_DIR = Path("matlab")
+MATLAB_CASE_DIR = Path("matlab_case")
+MATLAB_START_MODE = "gui_keep_open"
+MATLAB_TIMEOUT_SECONDS = 3600
+```
+
+真实运行还需要设置 OpenAI API key：
+
+```powershell
+$env:OPENAI_API_KEY = "your_api_key_here"
+```
+
+不要把 API key 写入代码、README、测试或 Git 提交中。
+
+## 如何让 Python 调用 MATLAB / matRad
+
+Python 通过 `subprocess` 启动本地 `matlab.exe`，并让 MATLAB 执行项目中的 `.m` 文件。所有真实 MATLAB 调用都会先执行类似逻辑：
+
+```matlab
+addpath(genpath(matlab_script_dir));
+addpath(genpath(matrad_root));
+cd(matrad_root);
+try
+    matRad_rc;
+catch
+    warning('matRad_rc failed or is not required, continue with addpath.');
+end
+```
+
+然后再调用 AutoPlan 项目脚本：
+
+```matlab
+run_matrad_optimization_from_json(matlab_case_dir, optimization_json, output_dir);
+```
+
+当前项目中的本机路径示例：
+
+```python
+MATLAB_EXE = Path(r"E:\Matlab_2025_anzhuang\bin\matlab.exe")
+MATRAD_ROOT = Path(r"E:\Matlab_coding\matRad-3.2.2\matRad-3.2.2")
+```
+
+建议按顺序检查：
+
+```powershell
+E:\anaconda\python.exe -u test/test_matlab_startup.py
+E:\anaconda\python.exe -u test/test_matrad_path.py
+E:\anaconda\python.exe -u test/test_python_call_matlab_smoke.py
+```
+
+这三个脚本是本地诊断脚本，不作为 pytest 必须通过项。Codex 自动审查环境可能不能启动你本机的 MATLAB，因此在 Codex 环境中 MATLAB 启动失败不代表代码错误。
+
+## 如何用 MATLAB GUI 模式运行
+
+真实运行支持三种 MATLAB 启动模式，在 `run_autoplan_real.py` 中修改：
+
+```python
+MATLAB_START_MODE = "batch"
+```
+
+`batch`：后台运行，使用 `matlab.exe -batch`。适合流程稳定后的批量运行。
+
+```python
+MATLAB_START_MODE = "gui_wait"
+```
+
+`gui_wait`：打开 MATLAB GUI，执行完成后自动关闭。适合观察 MATLAB 是否能正常启动，同时仍等待执行完成。
+
+```python
+MATLAB_START_MODE = "gui_keep_open"
+```
+
+`gui_keep_open`：打开 MATLAB GUI，执行完成后 MATLAB 保持打开。Python 会轮询 `plan_evaluation.json`，文件生成后认为本轮 matRad 完成。推荐新手真实运行时先用这个模式，方便查看 workspace、路径、报错和 matRad 图形。
+
+## 运行 AutoPlan 监控 GUI
+
+监控 GUI 只读取状态文件，不会启动真实计算。
+
+先开一个 PowerShell：
+
+```powershell
+E:\anaconda\python.exe -u run_autoplan_monitor_gui.py
+```
+
+再开另一个 PowerShell：
+
+```powershell
+E:\anaconda\python.exe -u run_autoplan_real.py
+```
+
+监控窗口会读取：
+
+```text
+matRad_Output/autoplan_status.json
+matRad_Output/autoplan_events.log
+```
+
+并显示当前迭代、阶段、状态、错误信息和最近事件。
+
+## 单独打开 MATLAB GUI 跑 matRad example2
+
+如果只想验证 MATLAB GUI 和 matRad 自带 example2 photons 是否能运行：
+
+```powershell
+E:\anaconda\python.exe -u test/run_matrad_example2_gui.py
+```
+
+这个脚本会打开 MATLAB Desktop，加载 matRad 路径，进入 matRad 根目录，并运行：
+
+```matlab
+run('examples/matRad_example2_photons.m');
+```
+
+它是本地诊断脚本，不加入 pytest。GUI 模式用于观察和调试，batch 模式用于稳定后自动运行。
+
+## 运行 matRad example2 photons 的 batch-safe 桥接
+
+当前真实 matRad 桥接函数位于：
+
+```text
+matlab/run_matrad_optimization_from_json.m
+```
+
+Python 会通过 `autoplan_core/call_matrad.py` 启动 MATLAB，并在 MATLAB 中执行：
+
+```matlab
+run_matrad_optimization_from_json(matlab_case_dir, optimization_json, output_dir);
+```
+
+该函数当前会运行一个 batch-safe 版本的 matRad example2 photons 核心流程：
+
+```text
+加载 TG119.mat
+-> 构建 photon plan
+-> matRad_generateStf
+-> matRad_calcDoseInfluence
+-> matRad_fluenceOptimization
+-> 提取基础 DVH/剂量统计
+-> 写出 plan_evaluation.json
+```
+
+如果只想测试 Python 调 MATLAB 运行 example2，而暂时不调用 ChatGPT，可以运行：
+
+```powershell
+E:\anaconda\python.exe -u test/run_matrad_example2_real.py
+```
+
+输出位于：
+
+```text
+test/matRad_Output/example2_real/plan_evaluation.json
+test/matRad_Output/example2_real/matlab_stdout.txt
+test/matRad_Output/example2_real/matlab_stderr.txt
+```
+
+当前版本为了先稳定跑通 example2，仍主要使用 TG119 示例自带的 `cst` 优化目标。把任意 LLM objective 精确转换为 matRad objective class 并写入 `cst{row,6}` 是下一步集成工作。
+
+## 修改测试参数
+
+打开 `test/run_autoplan_test.py`，修改顶部测试配置：
+
+```python
+PROJECT_NAME = "case_001_test_autoplan"
+LLM_INPUT_DIR = Path("test/LLM_Input")
+LLM_OUTPUT_DIR = Path("test/LLM_Output")
+MATRAD_OUTPUT_DIR = Path("test/matRad_Output")
+MAX_ITERATIONS = 3
+```
+
+测试程序默认不调用真实 OpenAI API，也不调用真实 MATLAB/matRad。
+
+## 运行 pytest
+
+```powershell
+pytest
+```
+
+或：
+
+```powershell
+pytest test/pytest_tests -v
 ```
 
 ## 检查项目结构
 
 ```powershell
-python tools/check_project_structure.py
+python test/check_project_structure.py
 ```
 
 成功时会输出：
@@ -58,97 +264,8 @@ python tools/check_project_structure.py
 Project structure check passed.
 ```
 
-## 运行测试
-
-```powershell
-pytest tests/ -v
-```
-
-## 三个推荐主程序
-
-### 完整闭环
-
-```powershell
-python run_autoplan_experiment.py
-```
-
-打开文件顶部 `USER CONFIGURATION AREA` 修改常用参数：
-
-```python
-CASE_INPUTS_JSON = Path("examples/case_001/input/case_inputs.json")
-CASE_DIR = Path("examples/case_001")
-OUTPUT_DIR = Path("outputs/case_001_experiment")
-MODEL = "gpt-4.1"
-DRY_RUN_LLM = True
-MATLAB_MODE = "mock"
-MAX_ITERATIONS = 3
-```
-
-### 只测试 LLM
-
-```powershell
-python run_propose_objectives.py
-```
-
-输出：
-
-```text
-outputs/propose_test/prompt.txt
-outputs/propose_test/optimization_settings.json
-```
-
-### 只测试 matRad/mock
-
-```powershell
-python run_matrad_only.py
-```
-
-输出：
-
-```text
-outputs/matrad_test/plan_evaluation.json
-```
-
-## 推荐导入路径
-
-```python
-from llm_matrad_autoplan.core.workflow import run_closed_loop
-from llm_matrad_autoplan.llm.prompt_builder import build_initial_planning_prompt
-from llm_matrad_autoplan.llm.client import generate_optimization_settings
-from llm_matrad_autoplan.llm.output_validator import validate_llm_output
-from llm_matrad_autoplan.matrad.bridge import MatRadBridge
-from llm_matrad_autoplan.evaluation.plan_evaluator import build_constraint_violations
-from llm_matrad_autoplan.io.io_utils import load_json, save_json
-```
-
-旧导入仍可工作：
-
-```python
-from rt_llm_planner.workflow import run_closed_loop
-```
-
-但新代码建议使用 `llm_matrad_autoplan.*`。
-
-## 设置 OpenAI API Key
-
-不要把 API key 写入代码、README、测试或 Git 提交中。请使用环境变量。
-
-当前 PowerShell 终端临时设置：
-
-```powershell
-$env:OPENAI_API_KEY = "your_api_key_here"
-```
-
-持久写入当前 Windows 用户环境：
-
-```powershell
-[Environment]::SetEnvironmentVariable("OPENAI_API_KEY", "your_api_key_here", "User")
-```
-
-持久设置后，需要重启 PyCharm 或终端，新的环境变量才会被 Python 进程读取。
-
 ## 文档
 
-- [项目结构](docs/project_structure.md)
-- [快速开始](docs/quick_start_zh.md)
-- [workflow 设计](docs/workflow_design.md)
+- `docs/beginner_quick_start.md`
+- `docs/project_structure.md`
+- `docs/workflow_design.md`
