@@ -21,6 +21,8 @@ def _payload(
     current_file: str | None = None,
     error_message: str | None = None,
 ) -> dict[str, Any]:
+    """Build the status/event payload shared by status JSON and event log."""
+
     data: dict[str, Any] = {
         "timestamp": _timestamp(),
         "stage": stage,
@@ -45,6 +47,7 @@ def write_status(
 ) -> None:
     """Write the current AutoPlan status as UTF-8 JSON."""
 
+    # Step 1: Build the latest status payload.
     path = Path(status_file)
     path.parent.mkdir(parents=True, exist_ok=True)
     data = _payload(
@@ -55,6 +58,8 @@ def write_status(
         current_file=current_file,
         error_message=error_message,
     )
+
+    # Step 2: Overwrite the single current-status JSON file.
     with path.open("w", encoding="utf-8") as file:
         json.dump(data, file, ensure_ascii=False, indent=2)
         file.write("\n")
@@ -70,6 +75,7 @@ def append_event_log(
 ) -> None:
     """Append one JSON line to the AutoPlan event log."""
 
+    # Step 1: Build one event payload.
     path = Path(log_file)
     path.parent.mkdir(parents=True, exist_ok=True)
     data = _payload(
@@ -79,8 +85,11 @@ def append_event_log(
         status=status,
         error_message=error_message,
     )
+
+    # Step 2: Append the event as one JSON line.
+    event_line = json.dumps(data, ensure_ascii=False)
     with path.open("a", encoding="utf-8") as file:
-        file.write(json.dumps(data, ensure_ascii=False) + "\n")
+        file.write(event_line + "\n")
 
 
 def read_status(status_file: str | Path) -> dict[str, Any]:
@@ -89,8 +98,11 @@ def read_status(status_file: str | Path) -> dict[str, Any]:
     path = Path(status_file)
     if not path.exists():
         return {}
+
     with path.open("r", encoding="utf-8") as file:
         data = json.load(file)
+
     if not isinstance(data, dict):
         raise ValueError(f"Status file must contain a JSON object: {path}")
+
     return data

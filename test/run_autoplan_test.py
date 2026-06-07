@@ -26,9 +26,9 @@ from autoplan_core.run_autoplan_loop import run_test_autoplan_loop
 
 PROJECT_NAME = "case_001_test_autoplan"
 
-LLM_INPUT_DIR = Path("test/LLM_Input")
-LLM_OUTPUT_DIR = Path("test/LLM_Output")
-MATRAD_OUTPUT_DIR = Path("test/matRad_Output")
+LLM_INPUT_DIR = PROJECT_ROOT / "test" / "LLM_Input"
+LLM_OUTPUT_DIR = PROJECT_ROOT / "test" / "LLM_Output"
+MATRAD_OUTPUT_DIR = PROJECT_ROOT / "test" / "matRad_Output"
 
 USE_MOCK_LLM = True
 USE_MOCK_MATRAD = True
@@ -40,6 +40,7 @@ MAX_ITERATIONS = 3
 def run_test_experiment() -> dict:
     """Run the complete mock AutoPlan loop."""
 
+    # Step 1: Run the mock loop. This does not call OpenAI or MATLAB.
     summary = run_test_autoplan_loop(
         project_name=PROJECT_NAME,
         llm_input_dir=LLM_INPUT_DIR,
@@ -50,6 +51,7 @@ def run_test_experiment() -> dict:
         max_iterations=MAX_ITERATIONS,
     )
 
+    # Step 2: Print a compact result summary.
     print("AutoPlan mock test finished.")
     print(f"Project: {summary.get('project_name')}")
     print(f"Stopped reason: {summary.get('stopped_reason')}")

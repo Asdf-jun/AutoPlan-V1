@@ -29,9 +29,9 @@ from autoplan_core.call_matrad import build_matrad_startup_command
 PYTHON_EXE = Path(r"E:\anaconda\python.exe")
 MATLAB_EXE = Path(r"E:\Matlab_2025_anzhuang\bin\matlab.exe")
 MATRAD_ROOT = Path(r"E:\Matlab_coding\matRad-3.2.2\matRad-3.2.2")
-MATLAB_SCRIPT_DIR = Path("matlab")
-TEST_OUTPUT_DIR = Path("test/matRad_Output/matlab_smoke_test")
-OPTIMIZATION_JSON = Path("test/LLM_Output/llm_only_test/optimization_settings.json")
+MATLAB_SCRIPT_DIR = PROJECT_ROOT / "matlab"
+TEST_OUTPUT_DIR = PROJECT_ROOT / "test" / "matRad_Output" / "matlab_smoke_test"
+OPTIMIZATION_JSON = PROJECT_ROOT / "test" / "LLM_Output" / "llm_only_test" / "optimization_settings.json"
 MATLAB_START_MODE = "gui_keep_open"
 TIMEOUT_SECONDS = 3600
 
@@ -76,14 +76,23 @@ def _smoke_optimization_settings() -> dict:
 def _is_smoke_compatible(path: Path) -> bool:
     if not path.exists():
         return False
+
     try:
         with path.open("r", encoding="utf-8") as file:
             payload = json.load(file)
     except json.JSONDecodeError:
         return False
-    return isinstance(payload, dict) and any(
-        key in payload for key in ("schema_version", "structures", "objectives")
-    )
+
+    if not isinstance(payload, dict):
+        return False
+
+    has_smoke_key = False
+    for key in ("schema_version", "structures", "objectives"):
+        if key in payload:
+            has_smoke_key = True
+            break
+
+    return has_smoke_key
 
 
 def _ensure_optimization_json() -> None:
@@ -110,12 +119,19 @@ def _print_paths() -> None:
 def main() -> int:
     _print_paths()
 
-    if str(MATLAB_EXE) != "matlab" and not MATLAB_EXE.exists():
-        print(f"MATLAB_EXE does not exist: {MATLAB_EXE}")
-        return 1
+    matlab_exe_is_on_system_path = False
+    if str(MATLAB_EXE) == "matlab":
+        matlab_exe_is_on_system_path = True
+
+    if not matlab_exe_is_on_system_path:
+        if not MATLAB_EXE.exists():
+            print(f"MATLAB_EXE does not exist: {MATLAB_EXE}")
+            return 1
+
     if not MATRAD_ROOT.exists():
         print(f"MATRAD_ROOT does not exist: {MATRAD_ROOT}")
         return 1
+
     if not MATLAB_SCRIPT_DIR.exists():
         print(f"MATLAB_SCRIPT_DIR does not exist: {MATLAB_SCRIPT_DIR}")
         return 1
@@ -138,10 +154,18 @@ def main() -> int:
 
     return_code = _run_matlab(matlab_command, stdout_path, stderr_path, evaluation_path)
     print(f"Return code: {return_code}")
+
     print("STDOUT:")
-    print(stdout_path.read_text(encoding="utf-8") if stdout_path.exists() else "")
+    stdout_text = ""
+    if stdout_path.exists():
+        stdout_text = stdout_path.read_text(encoding="utf-8")
+    print(stdout_text)
+
     print("STDERR:")
-    print(stderr_path.read_text(encoding="utf-8") if stderr_path.exists() else "")
+    stderr_text = ""
+    if stderr_path.exists():
+        stderr_text = stderr_path.read_text(encoding="utf-8")
+    print(stderr_text)
 
     if not evaluation_path.exists():
         print(f"MATLAB completed but did not write: {evaluation_path}")

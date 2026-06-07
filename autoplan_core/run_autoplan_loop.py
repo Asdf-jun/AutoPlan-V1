@@ -43,16 +43,20 @@ def _build_final_summary(
 ) -> dict[str, Any]:
     final = history[-1]
     final_evaluation = final["plan_evaluation"]
+
+    stopped_reason = "max_iterations"
+    if final_evaluation.get("pass"):
+        stopped_reason = "pass"
+
     return {
         "project_name": project_name,
-        "stopped_reason": "pass" if final_evaluation.get("pass") else "max_iterations",
+        "stopped_reason": stopped_reason,
         "total_iterations": len(history),
         "max_iterations": max_iterations,
         "final_pass": final_evaluation.get("pass"),
         "final_plan_score": final_evaluation.get("plan_score"),
         "history": history,
     }
-
 
 def _run_loop(
     *,
@@ -73,6 +77,9 @@ def _run_loop(
     status_file: str | Path | None = None,
     event_log_file: str | Path | None = None,
 ) -> dict[str, Any]:
+    """Run the shared loop used by both real and mock entry points."""
+
+    # Step 1: Validate loop-level settings and create output folders.
     if max_iterations < 1:
         raise ValueError("max_iterations must be >= 1.")
 
@@ -86,6 +93,7 @@ def _run_loop(
     )
 
     try:
+        # Step 2: Load the case input files for the LLM.
         _record_progress(
             status_file,
             event_log_file,
@@ -98,7 +106,9 @@ def _run_loop(
         previous_optimization: dict[str, Any] | None = None
         previous_evaluation: dict[str, Any] | None = None
 
+            # range()创建一个整数列表，其中不包括max_iterations + 1
         for iteration in range(1, max_iterations + 1):
+            # Step 3: Create per-iteration output folders.
             _record_progress(
                 status_file,
                 event_log_file,
@@ -109,11 +119,16 @@ def _run_loop(
             llm_iteration_dir = create_iteration_folder(llm_output_dir, iteration)
             matrad_iteration_dir = create_iteration_folder(matrad_output_dir, iteration)
 
+            # Step 4: Build the first prompt or a feedback prompt.
+            prompt_message = "Building feedback prompt."
+            if iteration == 1:
+                prompt_message = "Building initial prompt."
+
             _record_progress(
                 status_file,
                 event_log_file,
                 "build_prompt",
-                "Building initial prompt." if iteration == 1 else "Building feedback prompt.",
+                prompt_message,
                 iteration=iteration,
             )
             if iteration == 1:
@@ -128,6 +143,7 @@ def _run_loop(
                     history,
                 )
 
+            # Step 5: Call the LLM, or the deterministic mock LLM in tests.
             raw_response_path = llm_iteration_dir / "raw_llm_response.txt"
             _record_progress(
                 status_file,
@@ -139,16 +155,19 @@ def _run_loop(
             )
             if use_mock_llm:
                 llm_payload = call_mock_chatgpt(llm_inputs, iteration=iteration)
-                raw_response = save_json(llm_payload, raw_response_path).read_text(encoding="utf-8")
+                saved_raw_path = save_json(llm_payload, raw_response_path)
+                raw_response = saved_raw_path.read_text(encoding="utf-8")
             else:
+                ct_slice_path = llm_inputs.get("ct_slice_path")
                 llm_payload = call_real_chatgpt(
                     prompt=prompt,
-                    image_path=llm_inputs.get("ct_slice_path"),
+                    image_path=ct_slice_path,
                     model=model,
                     output_raw_path=raw_response_path,
                 )
                 raw_response = raw_response_path.read_text(encoding="utf-8")
 
+            # Step 6: Validate and save the LLM optimization settings.
             _record_progress(
                 status_file,
                 event_log_file,
@@ -172,6 +191,7 @@ def _run_loop(
                 current_file=str(optimization_json),
             )
 
+            # Step 7: Run matRad, or the deterministic mock matRad in tests.
             _record_progress(
                 status_file,
                 event_log_file,
@@ -186,12 +206,17 @@ def _run_loop(
                     iteration=iteration,
                 )
             else:
-                if (
-                    matlab_exe is None
-                    or matrad_root is None
-                    or matlab_case_dir is None
-                    or matlab_script_dir is None
-                ):
+                missing_real_matrad_inputs = False
+                if matlab_exe is None:
+                    missing_real_matrad_inputs = True
+                if matrad_root is None:
+                    missing_real_matrad_inputs = True
+                if matlab_case_dir is None:
+                    missing_real_matrad_inputs = True
+                if matlab_script_dir is None:
+                    missing_real_matrad_inputs = True
+
+                if missing_real_matrad_inputs:
                     raise ValueError(
                         "matlab_exe, matrad_root, matlab_case_dir, and matlab_script_dir "
                         "are required for real matRad."
@@ -206,6 +231,7 @@ def _run_loop(
                     matlab_start_mode=matlab_start_mode,
                     timeout_seconds=matlab_timeout_seconds,
                 )
+
             _record_progress(
                 status_file,
                 event_log_file,
@@ -215,6 +241,7 @@ def _run_loop(
                 current_file=str(evaluation_json),
             )
 
+            # Step 8: Read the plan evaluation and save the iteration summary.
             _record_progress(
                 status_file,
                 event_log_file,
@@ -249,18 +276,24 @@ def _run_loop(
 
             previous_optimization = settings
             previous_evaluation = plan_evaluation
+
+            plan_pass = plan_evaluation.get("pass")
+            plan_score = plan_evaluation.get("plan_score")
             _record_progress(
                 status_file,
                 event_log_file,
                 "evaluate_pass",
-                f"Iteration pass={plan_evaluation.get('pass')}, score={plan_evaluation.get('plan_score')}.",
+                f"Iteration pass={plan_pass}, score={plan_score}.",
                 iteration=iteration,
                 status="success",
                 current_file=str(iteration_summary_path),
             )
-            if plan_evaluation.get("pass") is True:
+
+            # Step 9: Stop early once matRad reports a passing plan.
+            if plan_pass is True:
                 break
 
+        # Step 10: Save the final closed-loop summary.
         summary = _build_final_summary(
             project_name=project_name,
             max_iterations=max_iterations,
@@ -278,6 +311,7 @@ def _run_loop(
         )
         return summary
     except Exception as exc:
+        # Record the failure before re-raising so the monitor GUI can show it.
         _record_progress(
             status_file,
             event_log_file,
@@ -306,6 +340,10 @@ def run_real_autoplan_loop(
 ) -> dict[str, Any]:
     """Run the real ChatGPT + real MATLAB/matRad loop."""
 
+    # The real loop writes progress files for the monitor GUI.
+    status_path = Path(matrad_output_dir) / "autoplan_status.json"
+    event_log_path = Path(matrad_output_dir) / "autoplan_events.log"
+
     return _run_loop(
         project_name=project_name,
         llm_input_dir=llm_input_dir,
@@ -321,8 +359,8 @@ def run_real_autoplan_loop(
         matlab_script_dir=matlab_script_dir,
         matlab_start_mode=matlab_start_mode,
         matlab_timeout_seconds=matlab_timeout_seconds,
-        status_file=Path(matrad_output_dir) / "autoplan_status.json",
-        event_log_file=Path(matrad_output_dir) / "autoplan_events.log",
+        status_file=status_path,
+        event_log_file=event_log_path,
     )
 
 
@@ -338,6 +376,7 @@ def run_test_autoplan_loop(
 ) -> dict[str, Any]:
     """Run the default mock loop for tests and demonstrations."""
 
+    # The test loop intentionally uses mock LLM and mock matRad by default.
     return _run_loop(
         project_name=project_name,
         llm_input_dir=llm_input_dir,
@@ -366,13 +405,19 @@ def run_llm_only_test(
 
     llm_inputs = load_llm_input_folder(llm_input_dir)
     output_path = ensure_folder(output_dir)
+
+    # Step 1: Build the first-round prompt from test input files.
     prompt = build_first_prompt(llm_inputs)
+
+    # Step 2: Generate and validate deterministic mock LLM output.
     llm_payload = call_mock_chatgpt(llm_inputs, iteration=iteration)
     settings = check_optimization_settings(llm_payload, llm_inputs)
 
+    # Step 3: Save files using the same names as a real LLM call.
     prompt_path = save_text(prompt, output_path / "prompt_to_llm.txt")
     raw_path = save_json(llm_payload, output_path / "raw_llm_response.txt")
-    optimization_path = save_json({"optimization_settings": settings}, output_path / "optimization_settings.json")
+    optimization_payload = {"optimization_settings": settings}
+    optimization_path = save_json(optimization_payload, output_path / "optimization_settings.json")
 
     return {
         "prompt_path": prompt_path,
@@ -409,6 +454,7 @@ def _record_progress(
 ) -> None:
     if status_file is None or event_log_file is None:
         return
+
     write_status(
         status_file,
         stage=stage,

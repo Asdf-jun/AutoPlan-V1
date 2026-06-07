@@ -16,9 +16,10 @@ import tkinter as tk
 from tkinter import messagebox, scrolledtext
 
 
+PROJECT_ROOT = Path(__file__).resolve().parent
 PROJECT_NAME = "AutoPlan-V1"
-LLM_OUTPUT_DIR = Path("LLM_Output")
-MATRAD_OUTPUT_DIR = Path("matRad_Output")
+LLM_OUTPUT_DIR = PROJECT_ROOT / "LLM_Output"
+MATRAD_OUTPUT_DIR = PROJECT_ROOT / "matRad_Output"
 STATUS_FILE = MATRAD_OUTPUT_DIR / "autoplan_status.json"
 EVENT_LOG_FILE = MATRAD_OUTPUT_DIR / "autoplan_events.log"
 REFRESH_MS = 2000
@@ -136,7 +137,8 @@ class AutoPlanMonitor(tk.Tk):
         if not EVENT_LOG_FILE.exists():
             text = "Waiting for AutoPlan event log..."
         else:
-            lines = EVENT_LOG_FILE.read_text(encoding="utf-8").splitlines()[-20:]
+            all_lines = EVENT_LOG_FILE.read_text(encoding="utf-8").splitlines()
+            lines = all_lines[-20:]
             rendered = []
             for line in lines:
                 rendered.append(_render_event_line(line))
@@ -176,7 +178,10 @@ def _render_event_line(line: str) -> str:
     iteration = event.get("iteration", "-")
     message = event.get("message", "-")
     error = event.get("error_message")
-    suffix = f" | error: {error}" if error else ""
+    suffix = ""
+    if error:
+        suffix = f" | error: {error}"
+
     return f"[{timestamp}] iter={iteration} {status} {stage}: {message}{suffix}"
 
 

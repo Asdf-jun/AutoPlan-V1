@@ -36,21 +36,28 @@ def main() -> int:
     print(f"MATLAB_EXE: {MATLAB_EXE}")
     print(f"MATRAD_ROOT: {MATRAD_ROOT}")
 
-    if str(MATLAB_EXE) != "matlab" and not MATLAB_EXE.exists():
-        print(f"MATLAB_EXE does not exist: {MATLAB_EXE}")
-        print("Please edit MATLAB_EXE in test/test_matrad_path.py.")
-        return 1
+    matlab_exe_is_on_system_path = False
+    if str(MATLAB_EXE) == "matlab":
+        matlab_exe_is_on_system_path = True
+
+    if not matlab_exe_is_on_system_path:
+        if not MATLAB_EXE.exists():
+            print(f"MATLAB_EXE does not exist: {MATLAB_EXE}")
+            print("Please edit MATLAB_EXE in test/test_matrad_path.py.")
+            return 1
+
     if not MATRAD_ROOT.exists():
         print(f"MATRAD_ROOT does not exist: {MATRAD_ROOT}")
         print("Please edit MATRAD_ROOT in test/test_matrad_path.py.")
         return 1
 
-    batch_command = (
-        build_matrad_startup_command(MATRAD_ROOT, Path("matlab"))
-        + "matrad_file = which('matRad_rc');"
-        + "disp(matrad_file);"
-        + "if isempty(matrad_file), error('matRad_rc was not found. Check MATRAD_ROOT.'); end"
-    )
+    command_parts: list[str] = []
+    command_parts.append(build_matrad_startup_command(MATRAD_ROOT, PROJECT_ROOT / "matlab"))
+    command_parts.append("matrad_file = which('matRad_rc');")
+    command_parts.append("disp(matrad_file);")
+    command_parts.append("if isempty(matrad_file), error('matRad_rc was not found. Check MATRAD_ROOT.'); end")
+    batch_command = " ".join(command_parts)
+
     command = [str(MATLAB_EXE), "-batch", batch_command]
 
     print("MATLAB batch command:")
@@ -65,10 +72,19 @@ def main() -> int:
     )
 
     print(f"Return code: {completed.returncode}")
+
+    stdout_text = completed.stdout
+    if stdout_text is None:
+        stdout_text = ""
+
+    stderr_text = completed.stderr
+    if stderr_text is None:
+        stderr_text = ""
+
     print("STDOUT:")
-    print(completed.stdout or "")
+    print(stdout_text)
     print("STDERR:")
-    print(completed.stderr or "")
+    print(stderr_text)
 
     if completed.returncode != 0:
         print(f"MATLAB returned non-zero code: {completed.returncode}")

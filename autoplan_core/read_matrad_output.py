@@ -15,14 +15,30 @@ def check_plan_evaluation(evaluation: dict[str, Any]) -> dict[str, Any]:
         raise ValueError("plan_evaluation must be a JSON object.")
 
     errors: list[str] = []
-    if not isinstance(evaluation.get("pass"), bool):
+
+    # Step 1: Check the pass/fail flag.
+    pass_value = evaluation.get("pass")
+    if not isinstance(pass_value, bool):
         errors.append("plan_evaluation.pass must be a boolean.")
-    if not isinstance(evaluation.get("plan_score"), (int, float)) or isinstance(evaluation.get("plan_score"), bool):
+
+    # Step 2: Check the numeric plan score.
+    plan_score = evaluation.get("plan_score")
+    plan_score_is_number = isinstance(plan_score, (int, float))
+    plan_score_is_bool = isinstance(plan_score, bool)
+    if not plan_score_is_number:
         errors.append("plan_evaluation.plan_score must be numeric.")
-    if not isinstance(evaluation.get("dvh_metrics"), dict):
+    elif plan_score_is_bool:
+        errors.append("plan_evaluation.plan_score must be numeric.")
+
+    # Step 3: Check fields needed by feedback prompt construction.
+    dvh_metrics = evaluation.get("dvh_metrics")
+    if not isinstance(dvh_metrics, dict):
         errors.append("plan_evaluation.dvh_metrics must be an object.")
-    if not isinstance(evaluation.get("constraint_violations"), list):
+
+    constraint_violations = evaluation.get("constraint_violations")
+    if not isinstance(constraint_violations, list):
         errors.append("plan_evaluation.constraint_violations must be a list.")
+
     if "feedback_for_llm" not in evaluation:
         errors.append("plan_evaluation.feedback_for_llm is required.")
 
@@ -36,4 +52,3 @@ def read_plan_evaluation(path: str | Path) -> dict[str, Any]:
 
     evaluation = read_json(path)
     return check_plan_evaluation(evaluation)
-

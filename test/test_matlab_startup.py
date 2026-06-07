@@ -27,10 +27,15 @@ def main() -> int:
 
     print(f"MATLAB_EXE: {MATLAB_EXE}")
 
-    if str(MATLAB_EXE) != "matlab" and not MATLAB_EXE.exists():
-        print(f"MATLAB_EXE does not exist: {MATLAB_EXE}")
-        print("Please edit MATLAB_EXE in test/test_matlab_startup.py.")
-        return 1
+    matlab_exe_is_on_system_path = False
+    if str(MATLAB_EXE) == "matlab":
+        matlab_exe_is_on_system_path = True
+
+    if not matlab_exe_is_on_system_path:
+        if not MATLAB_EXE.exists():
+            print(f"MATLAB_EXE does not exist: {MATLAB_EXE}")
+            print("Please edit MATLAB_EXE in test/test_matlab_startup.py.")
+            return 1
 
     command = [str(MATLAB_EXE), "-batch", "disp('MATLAB startup test passed')"]
     print("Subprocess command:")
@@ -39,10 +44,19 @@ def main() -> int:
     completed = subprocess.run(command, capture_output=True, text=True)
 
     print(f"Return code: {completed.returncode}")
+
+    stdout_text = completed.stdout
+    if stdout_text is None:
+        stdout_text = ""
+
+    stderr_text = completed.stderr
+    if stderr_text is None:
+        stderr_text = ""
+
     print("STDOUT:")
-    print(completed.stdout or "")
+    print(stdout_text)
     print("STDERR:")
-    print(completed.stderr or "")
+    print(stderr_text)
 
     if completed.returncode != 0:
         print(f"MATLAB returned non-zero code: {completed.returncode}")

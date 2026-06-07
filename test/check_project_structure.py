@@ -45,7 +45,11 @@ REQUIRED_PATHS = [
 
 def main() -> int:
     root = Path(__file__).resolve().parents[1]
-    missing = [item for item in REQUIRED_PATHS if not (root / item).exists()]
+    missing: list[str] = []
+    for item in REQUIRED_PATHS:
+        required_path = root / item
+        if not required_path.exists():
+            missing.append(item)
 
     if missing:
         print("Project structure check failed. Missing paths:")

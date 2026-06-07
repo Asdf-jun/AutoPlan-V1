@@ -26,12 +26,13 @@ from autoplan_core.read_json_files import save_json
 # USER CONFIGURATION AREA
 # ============================================================
 
+# Raw string paths avoid Windows backslash escaping issues.
 MATLAB_EXE = Path(r"E:\Matlab_2025_anzhuang\bin\matlab.exe")
 MATRAD_ROOT = Path(r"E:\Matlab_coding\matRad-3.2.2\matRad-3.2.2")
-MATLAB_SCRIPT_DIR = Path("matlab")
-MATLAB_CASE_DIR = Path("matlab_case")
-OPTIMIZATION_JSON = Path("test/LLM_Output/example2_real/optimization_settings.json")
-OUTPUT_DIR = Path("test/matRad_Output/example2_real")
+MATLAB_SCRIPT_DIR = PROJECT_ROOT / "matlab"
+MATLAB_CASE_DIR = PROJECT_ROOT / "matlab_case"
+OPTIMIZATION_JSON = PROJECT_ROOT / "test" / "LLM_Output" / "example2_real" / "optimization_settings.json"
+OUTPUT_DIR = PROJECT_ROOT / "test" / "matRad_Output" / "example2_real"
 
 # ============================================================
 
@@ -42,6 +43,8 @@ def _ensure_optimization_json() -> Path:
     if OPTIMIZATION_JSON.exists():
         return OPTIMIZATION_JSON
 
+    # This JSON is only provenance for the example2 bridge.
+    # The current MATLAB bridge still uses TG119/example2 built-in objectives.
     payload = {
         "optimization_settings": {
             "schema_version": "1.0",
@@ -61,6 +64,8 @@ def _ensure_optimization_json() -> Path:
 
 
 def main() -> int:
+    """Run the batch-safe matRad example2 diagnostic."""
+
     print("Running matRad example2 real diagnostic.")
     print(f"MATLAB_EXE: {MATLAB_EXE}")
     print(f"MATRAD_ROOT: {MATRAD_ROOT}")
@@ -69,7 +74,10 @@ def main() -> int:
     print(f"OPTIMIZATION_JSON: {OPTIMIZATION_JSON}")
     print(f"OUTPUT_DIR: {OUTPUT_DIR}")
 
+    # Step 1: Create the small optimization JSON if it is missing.
     optimization_json = _ensure_optimization_json()
+
+    # Step 2: Call MATLAB through the same bridge used by real AutoPlan runs.
     evaluation_path = call_real_matrad(
         optimization_json=optimization_json,
         output_dir=OUTPUT_DIR,
@@ -82,6 +90,7 @@ def main() -> int:
     with evaluation_path.open("r", encoding="utf-8") as file:
         evaluation = json.load(file)
 
+    # Step 3: Print the most important result fields.
     print(f"plan_evaluation.json: {evaluation_path}")
     print(f"pass: {evaluation.get('pass')}")
     print(f"plan_score: {evaluation.get('plan_score')}")

@@ -8,6 +8,9 @@ from autoplan_core.read_json_files import load_llm_input_folder, read_json, save
 from autoplan_core.run_autoplan_loop import run_test_autoplan_loop
 
 
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+
+
 def _write_mock_llm_input(folder: Path) -> Path:
     folder.mkdir(parents=True, exist_ok=True)
     save_json(
@@ -79,7 +82,7 @@ def test_import_real_main_does_not_run() -> None:
 
 
 def test_import_test_main_does_not_run() -> None:
-    script_path = Path("test/run_autoplan_test.py").resolve()
+    script_path = PROJECT_ROOT / "test" / "run_autoplan_test.py"
     spec = importlib.util.spec_from_file_location("autoplan_test_script", script_path)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
@@ -89,9 +92,8 @@ def test_import_test_main_does_not_run() -> None:
 
 
 def test_load_repository_test_inputs() -> None:
-    llm_inputs = load_llm_input_folder(Path("test/LLM_Input"))
+    llm_inputs = load_llm_input_folder(PROJECT_ROOT / "test" / "LLM_Input")
 
     assert llm_inputs["prescription"]
     assert llm_inputs["ct_info"]
     assert llm_inputs["objective_library"]
-
